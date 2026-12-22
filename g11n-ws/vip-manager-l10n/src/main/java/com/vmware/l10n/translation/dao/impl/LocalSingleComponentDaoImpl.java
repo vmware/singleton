@@ -1,10 +1,12 @@
 /*
- * Copyright 2019-2022 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.l10n.translation.dao.impl;
 
 import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
 
@@ -165,9 +167,17 @@ public class LocalSingleComponentDaoImpl implements SingleComponentDao {
 			opId = creationDTO.getOperationid();
 		}
 
-		String filepath = basePath + ConstantsFile.L10N_BUNDLES_PATH
+		String relativePath = ConstantsFile.L10N_BUNDLES_PATH
 				+ ResourceFilePathGetter.getProductVersionConcatName(transData) + ConstantsChar.BACKSLASH
 				+ ConstantsFile.CREATION_INFO;
+		Path targetPath;
+		try {
+			targetPath = resolveUnderBasePath(relativePath);
+		} catch (IllegalArgumentException e) {
+			LOGGER.warn("Skip saving creation info: {}", e.getMessage());
+			return;
+		}
+		String filepath = targetPath.toString();
 
 		// read
 		Map<String, Object> json = JSONUtils.getMapFromJsonFile(filepath);
@@ -177,12 +187,29 @@ public class LocalSingleComponentDaoImpl implements SingleComponentDao {
 		for (int i = 0; i < groups.size(); i++) {
 			json.put(groups.get(i).getLocale(), opId);
 		}
-		File pareFile = new File(filepath);
-		if (!pareFile.getParentFile().exists()) {
-			pareFile.getParentFile().mkdirs();
+		File parentFile = targetPath.toFile().getParentFile();
+		if (parentFile != null && !parentFile.exists()) {
+			parentFile.mkdirs();
 		}
 		// write
 		JSONUtils.writeMapToJsonFile(filepath, json);
+	}
+
+	/**
+	 * Resolve a path relative to the bundle base path and make sure the normalized result
+	 * does not escape the base path (e.g. via "..").
+	 *
+	 * @param relativePath path relative to basePath
+	 * @return normalized absolute path under basePath
+	 * @throws IllegalArgumentException if the resolved path is outside basePath
+	 */
+	private Path resolveUnderBasePath(String relativePath) {
+		Path base = Paths.get(basePath).toAbsolutePath().normalize();
+		Path target = Paths.get(basePath + relativePath).toAbsolutePath().normalize();
+		if (!target.startsWith(base)) {
+			throw new IllegalArgumentException("Invalid path, outside of base path: " + relativePath);
+		}
+		return target;
 	}
 }
 
