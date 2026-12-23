@@ -1,24 +1,16 @@
 /*
- * Copyright 2019-2023 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.vip.i18n.api.base;
 
-import java.io.IOException;
-
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.vmware.vip.api.rest.APIParamName;
-import com.vmware.vip.api.rest.APIV1;
 import com.vmware.vip.common.constants.ConstantsKeys;
 import com.vmware.vip.common.i18n.dto.response.APIResponseDTO;
 import com.vmware.vip.common.utils.KeyUtils;
@@ -31,34 +23,25 @@ import com.vmware.vip.i18n.api.v1.translation.TranslationProductComponentKeyAPI;
  */
 @RestController
 public class TranslationSourceAction extends BaseAction {
-	private static Logger logger = LoggerFactory.getLogger(TranslationSourceAction.class);
 	@Autowired
 	private ApplicationContext context;
 
-	public String getTranslationBySource(String productName, String component,
+	public APIResponseDTO getTranslationBySource(String productName, String component,
 			String version, String locale, String source, String sourceFormat,
-			String collectSource, String pseudo, HttpServletRequest request,
-			HttpServletResponse response) {
+			String collectSource, String pseudo, HttpServletRequest request)
+			throws L3APIException {
 		String key = KeyUtils.generateKey(component, null, source);
 		request.setAttribute("version", version);
 		request.setAttribute("source", source);
 		request.setAttribute("locale", locale);
 		request.setAttribute("sourceFormat", sourceFormat);
 		request.setAttribute("pseudo", pseudo);
-		String newURI = APIV1.KEY2_GET
-				.replace("{" + APIParamName.PRODUCT_NAME + "}", productName)
-				.replace("{" + APIParamName.COMPONENT + "}", component)
-				.replace("{" + APIParamName.KEY2 + "}", key);
-		try {
-			request.getRequestDispatcher(newURI).forward(request, response);
-		} catch (ServletException e) {
-			// TODO Auto-generated catch block
-			logger.error(e.getMessage(), e);
-		} catch (IOException e) {
-			// TODO Auto-generated catch block
-			logger.error(e.getMessage(), e);
-		}
-		return null;
+		// key is used by the source collection interceptor
+		request.setAttribute(ConstantsKeys.KEY, key);
+		// call the key based translation handler directly instead of forwarding the request
+		// to a URI built from user input
+		return context.getBean(TranslationProductComponentKeyAPI.class)
+				.getTransByGet(productName, version, locale, component, key, source, sourceFormat, pseudo);
 	}
 
 	public APIResponseDTO createSource(String productName, String component,

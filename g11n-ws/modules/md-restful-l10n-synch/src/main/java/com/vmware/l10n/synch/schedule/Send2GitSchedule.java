@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2022 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.l10n.synch.schedule;
@@ -7,6 +7,8 @@ package com.vmware.l10n.synch.schedule;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +26,7 @@ import com.vmware.l10n.synch.init.SynchInfoService;
 import com.vmware.l10n.synch.model.SynchFile2GitReq;
 import com.vmware.l10n.synch.utils.GitUtils;
 import com.vmware.vip.common.constants.ConstantsFile;
+import com.vmware.vip.common.utils.SafePathUtils;
 
 /**
  * 
@@ -54,6 +57,12 @@ public class Send2GitSchedule {
 	private String pubKeyPath;
 	@Value("${translation.bundle.file.basepath}")
 	private String bundleBaseDir;
+	/**
+	 * Base dir where the translation files sent by the i18n service are allowed to be read from.
+	 * Falls back to translation.bundle.file.basepath when not configured.
+	 */
+	@Value("${translation.git.source.basepath:}")
+	private String gitSourceBaseDir;
 	@Value("${translation.git.remote.enable}")
 	private boolean gitRemoteEnabled;
 
@@ -144,13 +153,23 @@ public class Send2GitSchedule {
 
 			if (fileName.contains(req.getProductName())) {
 			    logger.info(" i18n bundle file path: {}", fileName);
-			    File srcFile = new File(fileName);
-			    
-			    
 			    int startLen = fileName.lastIndexOf(ConstantsFile.L10N_BUNDLES_PATH);
-				String destName = tempChangeBasePath()+File.separator+fileName.substring(startLen);
+			    if (startLen < 0) {
+			    	logger.warn("Skip the file not under {}: {}", ConstantsFile.L10N_BUNDLES_PATH, fileName);
+			    	continue;
+			    }
+			    String changeBase = tempChangeBasePath() + File.separator;
+			    File srcFile;
+			    File destFile;
+			    try {
+			    	srcFile = SafePathUtils.ensureWithinBase(sourceBundlesDir(), fileName).toFile();
+			    	destFile = SafePathUtils.ensureWithinBase(changeBase + ConstantsFile.L10N_BUNDLES_PATH,
+			    			changeBase + fileName.substring(startLen)).toFile();
+			    } catch (IllegalArgumentException e) {
+			    	logger.warn("Skip invalid file path: {}", e.getMessage());
+			    	continue;
+			    }
 				
-				File destFile = new File(destName);
 				if(!destFile.getParentFile().exists()) {
 					destFile.getParentFile().mkdirs();
 				}
@@ -177,22 +196,33 @@ public class Send2GitSchedule {
 		// merge file to respotory
 		List<String> gitFileNames = new ArrayList<String>();
 		int noExist=0;
+		Path changeBasePath = Paths.get(tempChangeBasePath()).toAbsolutePath().normalize();
+		String gitRepoBase = getGitRespPath() + File.separator;
 		for (File tempFile : files) {
 			String tempFileName = tempFile.getAbsolutePath();
 		  logger.info("src file---"+tempFileName );
-          String destFileName = tempFileName.replace(CHANGEBASE, GITREPOBASE);
+          // path relative to the temp change dir, e.g. l10n/bundles/<product>/<version>/<component>/messages_xx.json
+          String relativeName = changeBasePath.relativize(tempFile.toPath().toAbsolutePath().normalize()).toString();
+          File destFile;
+          try {
+        	  destFile = SafePathUtils.ensureWithinBase(gitRepoBase + ConstantsFile.L10N_BUNDLES_PATH,
+        			  gitRepoBase + relativeName).toFile();
+          } catch (IllegalArgumentException e) {
+        	  logger.warn("Skip invalid file path: {}", e.getMessage());
+        	  continue;
+          }
+          String destFileName = destFile.getPath();
           logger.info("dest file---"+ destFileName);
-          File  destFile= new File(destFileName);
           if(!destFile.exists()) {
         	  noExist = noExist+1;
           }
           if(!destFile.getParentFile().exists()) {
-        	  destFile.mkdirs();
+        	  destFile.getParentFile().mkdirs();
           }
     
           try {
 			Files.copy(tempFile.toPath(), destFile.toPath(),StandardCopyOption.REPLACE_EXISTING);
-			String gitDestFile = destFileName.substring(getGitRespPath().length()+1).replace("\\", "/");
+			String gitDestFile = relativeName.replace("\\", "/");
 			gitFileNames.add(gitDestFile);
 			//tempFile.delete();
 			logger.info("merge the file:{} to local git repository successfully!!!", destFile.getAbsolutePath());
@@ -236,6 +266,17 @@ public class Send2GitSchedule {
 	 return  this.gitRepository+ File.separator+GITREPOBASE;
   }
 	
+  /**
+   * The l10n/bundles dir under which source translation files are allowed to be read.
+   */
+  private String sourceBundlesDir() {
+	  String base = (gitSourceBaseDir == null || gitSourceBaseDir.trim().isEmpty()) ? bundleBaseDir : gitSourceBaseDir.trim();
+	  if (!base.endsWith(File.separator)) {
+		  base = base + File.separator;
+	  }
+	  return base + ConstantsFile.L10N_BUNDLES_PATH;
+  }
+
   private String tempChangeBasePath() {
 	  int repLen = this.gitRepository.length();
 		 

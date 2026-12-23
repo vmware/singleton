@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2023 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.vip.i18n.api.v1.translation;
@@ -7,7 +7,6 @@ package com.vmware.vip.i18n.api.v1.translation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,7 +42,7 @@ public class TranslationSourceAPI extends TranslationSourceAction {
 	@Operation(summary = APIOperation.SOURCE_TRANSLATION_GET_VALUE, description = APIOperation.SOURCE_TRANSLATION_POST_NOTES)
 	@RequestMapping(value = APIV1.SOURCES_GET, method = RequestMethod.GET, produces = { API.API_CHARSET })
 	@Override
-	public String getTranslationBySource(
+	public APIResponseDTO getTranslationBySource(
 			@PathVariable(APIParamName.PRODUCT_NAME) String productName,
 			@RequestParam(value = APIParamName.VERSION) String version,
 			@PathVariable(APIParamName.COMPONENT) String component,
@@ -52,10 +51,9 @@ public class TranslationSourceAPI extends TranslationSourceAction {
 			@RequestParam(value = APIParamName.LOCALE, required = false) String locale,
 			@Parameter(name = APIParamName.COLLECT_SOURCE, description = APIParamValue.COLLECT_SOURCE) @RequestParam(value = APIParamName.COLLECT_SOURCE, required = false, defaultValue = "false") String collectSource,
 			@Parameter(name = APIParamName.PSEUDO, description = APIParamValue.PSEUDO) @RequestParam(value = APIParamName.PSEUDO, required = false, defaultValue = "false") String pseudo,
-			HttpServletRequest request, HttpServletResponse response) {
+			HttpServletRequest request) throws L3APIException {
 		return super.getTranslationBySource(productName, component, version,
-				locale, source, sourceFormat, collectSource, pseudo, request,
-				response);
+				locale, source, sourceFormat, collectSource, pseudo, request);
 	}
 
 	/**

@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2023 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.vip.messages.data.dao.impl;
@@ -19,6 +19,7 @@ import org.springframework.stereotype.Repository;
 
 import com.vmware.vip.common.constants.ConstantsFile;
 import com.vmware.vip.common.i18n.resourcefile.ResourceFilePathGetter;
+import com.vmware.vip.common.utils.SafePathUtils;
 import com.vmware.vip.messages.data.bundle.BundleConfig;
 import com.vmware.vip.messages.data.dao.api.IComponentChannelDao;
 import com.vmware.vip.messages.data.dao.exception.DataException;
@@ -41,8 +42,14 @@ public class FileComponentChannelDao implements IComponentChannelDao{
 				String subpath = ConstantsFile.L10N_BUNDLES_PATH + productName
 					     + File.separator + version + File.separator + component + File.separator
 						+ ResourceFilePathGetter.getLocalizedJSONFileName(locale);
-				String jsonfile = bundleConfig.getBasePathWithSeparator() + subpath;
-				File file = new File(jsonfile);
+				String basePath = bundleConfig.getBasePathWithSeparator();
+				File file;
+				try {
+					file = SafePathUtils.ensureWithinBase(basePath + ConstantsFile.L10N_BUNDLES_PATH, basePath + subpath).toFile();
+				} catch (IllegalArgumentException e) {
+					logger.warn("Skip invalid bundle path: {}", e.getMessage());
+					continue;
+				}
 				if (file.exists()) {
 					try {
 						resultChannels.add(new ResultMessageChannel(component, locale, FileChannel.open(file.toPath(), StandardOpenOption.READ)));
