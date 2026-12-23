@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2022 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.vip.i18n.api.v1.translation;
@@ -46,6 +46,8 @@ public class TranslationSourceAPITest {
     public void testGetTranslationBySource() throws Exception{
         String responseStr=RequestUtil.sendRequest(webApplicationContext,ConstantsForTest.GET,
                 ConstantsForTest.GetTranslationBySourceAPIURI);
+        // the source API must return the translation response itself (no request forward)
+        Assert.assertEquals(200, ResponseUtil.getResponseCode(responseStr));
         String translation=(String) ResponseUtil.getNodeDataFromResponse(responseStr,"translation");
         //Assert.assertTrue("产品发行版本".equalsIgnoreCase(translation));
     }
