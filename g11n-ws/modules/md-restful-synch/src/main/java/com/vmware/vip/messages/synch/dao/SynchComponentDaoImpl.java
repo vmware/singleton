@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2022 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.vip.messages.synch.dao;
@@ -30,7 +30,7 @@ import com.vmware.vip.common.exceptions.VIPResourceOperationException;
 import com.vmware.vip.common.i18n.resourcefile.LocalJSONReader;
 import com.vmware.vip.common.i18n.resourcefile.ResourceFilePathGetter;
 import com.vmware.vip.common.l10n.source.util.IOUtil;
-import com.vmware.vip.common.l10n.source.util.PathUtil;
+import com.vmware.vip.common.utils.SafePathUtils;
 import com.vmware.vip.messages.data.dao.exception.DataException;
 import com.vmware.vip.messages.synch.model.SyncI18nMsg;
 
@@ -77,7 +77,13 @@ public class SynchComponentDaoImpl implements SynchComponentDao {
 					+ File.separator + version + File.separator + component + File.separator
 					+ ResourceFilePathGetter.getLocalizedJSONFileName(locale);
 			String result = null;
-			String jsonfile = basepath + subpath;
+			String jsonfile;
+			try {
+				jsonfile = SafePathUtils.ensureWithinBase(basepath + ConstantsFile.L10N_BUNDLES_PATH, basepath + subpath).toString();
+			} catch (IllegalArgumentException e) {
+				logger.warn("Invalid bundle file path: {}", e.getMessage());
+				return null;
+			}
 			if (new File(jsonfile).exists()) {
 				result = new LocalJSONReader().readLocalJSONFile(jsonfile);
 			}
@@ -100,7 +106,12 @@ public class SynchComponentDaoImpl implements SynchComponentDao {
 				+ File.separator
 				+ ResourceFilePathGetter.getLocalizedJSONFileName(locale);
 		
-		String jsonfile = basepath + subpath;
+		String jsonfile;
+		try {
+			jsonfile = SafePathUtils.ensureWithinBase(basepath + ConstantsFile.L10N_BUNDLES_PATH, basepath + subpath).toString();
+		} catch (IllegalArgumentException e) {
+			throw new DataException(ConstantsKeys.FATA_ERROR + e.getMessage());
+		}
 		File targetFile = new File(jsonfile);
 		try {
 			if (!targetFile.exists()) {
@@ -128,8 +139,13 @@ public class SynchComponentDaoImpl implements SynchComponentDao {
 				+ File.separator
 				+ ResourceFilePathGetter.getLocalizedJSONFileName(locale);
 
-		String jsonfile = basepath + subpath;
-		File targetFile = new File(jsonfile);
+		File targetFile;
+		try {
+			targetFile = SafePathUtils.ensureWithinBase(basepath + ConstantsFile.L10N_BUNDLES_PATH, basepath + subpath).toFile();
+		} catch (IllegalArgumentException e) {
+			logger.warn("Invalid bundle file path: {}", e.getMessage());
+			return false;
+		}
 		if(targetFile.exists()) {
 			 return targetFile.delete();
 		}else {
@@ -150,7 +166,8 @@ public class SynchComponentDaoImpl implements SynchComponentDao {
 		BufferedWriter writer = null;
 		FileOutputStream outputStream = null;
 		try {
-			File f = new File(PathUtil.filterPathForSecurity(jsonFileName));
+			// jsonFileName has already been validated to be under the bundle base path
+			File f = new File(jsonFileName);
 			if (!f.exists()) {
 				f.createNewFile();
 			}

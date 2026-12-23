@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2022 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.vip.messages.data.dao.impl;
@@ -25,6 +25,7 @@ import com.vmware.vip.common.constants.ConstantsMsg;
 import com.vmware.vip.common.constants.ConstantsUnicode;
 import com.vmware.vip.common.i18n.resourcefile.LocalJSONReader;
 import com.vmware.vip.common.i18n.resourcefile.ResourceFilePathGetter;
+import com.vmware.vip.common.utils.SafePathUtils;
 import com.vmware.vip.common.utils.SortJSONUtils;
 import com.vmware.vip.messages.data.bundle.BundleConfig;
 import com.vmware.vip.messages.data.dao.api.IOneComponentDao;
@@ -95,7 +96,7 @@ public class OneComponentDao implements IOneComponentDao {
 				     + File.separator + version + File.separator + component + File.separator
 					+ ResourceFilePathGetter.getLocalizedJSONFileName(locale);
 			String result = null;
-			String jsonfile = basepath + subpath;
+			String jsonfile = toSafePath(basepath, basepath + subpath, ConstantsMsg.FIFE_NOT_FOUND);
 			if (new File(jsonfile).exists()) {
 				result = new LocalJSONReader().readLocalJSONFile(jsonfile);
 			}
@@ -130,7 +131,8 @@ public class OneComponentDao implements IOneComponentDao {
 				+ File.separator
 				+ ResourceFilePathGetter.getLocalizedJSONFileName(locale);
 		
-		String jsonfile = basepath + subpath;
+		String jsonfile = toSafePath(basepath, basepath + subpath,
+				ConstantsKeys.FATA_ERROR + "Invalid bundle file path: " + basepath + subpath);
 		File targetFile = new File(jsonfile);
 		try {
 			if (!targetFile.exists()) {
@@ -148,6 +150,18 @@ public class OneComponentDao implements IOneComponentDao {
 	public boolean delete(String productName, String version, String component,
 			String locale) throws DataException {
 		return false;
+	}
+
+	/**
+	 * Normalize a bundle file path built from user input and make sure it does not
+	 * escape the bundle base directory.
+	 */
+	private String toSafePath(String baseDir, String path, String errorMsg) throws BundleException {
+		try {
+			return SafePathUtils.ensureWithinBase(baseDir + ConstantsFile.L10N_BUNDLES_PATH, path).toString();
+		} catch (IllegalArgumentException e) {
+			throw new BundleException(errorMsg);
+		}
 	}
 
 }

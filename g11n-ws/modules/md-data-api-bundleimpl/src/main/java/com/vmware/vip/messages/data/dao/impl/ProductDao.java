@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2023 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.vip.messages.data.dao.impl;
@@ -19,6 +19,7 @@ import com.vmware.vip.common.constants.ConstantsFile;
 import com.vmware.vip.common.i18n.dto.BaseDTO;
 import com.vmware.vip.common.i18n.resourcefile.LocalJSONReader;
 import com.vmware.vip.common.i18n.resourcefile.ResourceFilePathGetter;
+import com.vmware.vip.common.utils.SafePathUtils;
 import com.vmware.vip.messages.data.bundle.BundleConfig;
 import com.vmware.vip.messages.data.dao.api.IProductDao;
 import com.vmware.vip.messages.data.dao.exception.DataException;
@@ -44,7 +45,7 @@ public class ProductDao implements IProductDao {
 				+ ResourceFilePathGetter.getProductVersionConcatName(new BaseDTO(productName, version));
 		String bundlePath = basePath + filePath;
 
-		File file = new File(bundlePath);
+		File file = toSafeFile(basePath, bundlePath, "Can't find resource from " + productName + "\\" + version);
 		if (file.exists() && file.isDirectory()) {
 			File[] libfiles = file.listFiles();
 			for (File file2 : libfiles) {
@@ -67,7 +68,7 @@ public class ProductDao implements IProductDao {
 				+ ResourceFilePathGetter.getProductVersionConcatName(new BaseDTO(productName, version));
 		String bundlePath = basePath + filePath;
 
-		File file = new File(bundlePath);
+		File file = toSafeFile(basePath, bundlePath, "The file is not existing: " + bundlePath);
 		if (file.exists() && file.isDirectory()) {
 			File[] componentFolders = file.listFiles();
 			for (File folder : componentFolders) {
@@ -111,7 +112,7 @@ public class ProductDao implements IProductDao {
 				+ File.separator + version + File.separator
 				+ ConstantsFile.VERSION_FILE;
 		String result = null;
-		String jsonfile = basepath + subpath;
+		String jsonfile = toSafeFile(basepath, basepath + subpath, "File is not existing: " + basepath + subpath).getPath();
 		if (new File(jsonfile).exists()) {
 			result = new LocalJSONReader().readLocalJSONFile(jsonfile);
 		}
@@ -133,7 +134,8 @@ public class ProductDao implements IProductDao {
    
         String basePath = bundleConfig.getBasePathWithSeparator() + ConstantsFile.L10N_BUNDLES_PATH + productName
                 + File.separator;
-        File fileBase = new File(basePath);
+        File fileBase = toSafeFile(bundleConfig.getBasePathWithSeparator(), basePath,
+                "The base l10n dir is not existing, the missed dir is: " + basePath);
         if (fileBase.exists() && fileBase.isDirectory()) {
             String[] versionNames = fileBase.list(new FilenameFilter() {
                 @Override
@@ -165,5 +167,17 @@ public class ProductDao implements IProductDao {
             return null;
         }
         
+    }
+
+    /**
+     * Build a File from a path that contains user input and make sure it does not
+     * escape the bundle base directory.
+     */
+    private File toSafeFile(String baseDir, String path, String errorMsg) throws BundleException {
+        try {
+            return SafePathUtils.ensureWithinBase(baseDir + ConstantsFile.L10N_BUNDLES_PATH, path).toFile();
+        } catch (IllegalArgumentException e) {
+            throw new BundleException(errorMsg);
+        }
     }
 }

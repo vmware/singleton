@@ -6,7 +6,6 @@ package com.vmware.l10n.translation.dao.impl;
 
 import java.io.File;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +35,7 @@ import com.vmware.vip.common.i18n.dto.UpdateTranslationDTO.UpdateTranslationData
 import com.vmware.vip.common.i18n.resourcefile.ResourceFilePathGetter;
 import com.vmware.vip.common.l10n.exception.L10nAPIException;
 import com.vmware.vip.common.utils.JSONUtils;
+import com.vmware.vip.common.utils.SafePathUtils;
 import com.vmware.vip.common.utils.SortJSONUtils;
 
 /**
@@ -118,27 +118,35 @@ public class LocalSingleComponentDaoImpl implements SingleComponentDao {
 		if (StringUtils.isEmpty(component)) {
 			component = ConstantsFile.DEFAULT_COMPONENT;
 		}
-		String filepath = ConstantsFile.L10N_BUNDLES_PATH
+		String relativePath = ConstantsFile.L10N_BUNDLES_PATH
 				+ ResourceFilePathGetter.getProductVersionConcatName(componentMessagesDTO) + ConstantsChar.BACKSLASH + component + ConstantsChar.BACKSLASH
 				+ ResourceFilePathGetter.getLocalizedJSONFileName(componentMessagesDTO.getLocale());
-		File targetFile = new File(basePath + filepath);
+		Path targetPath;
+		try {
+			targetPath = resolveUnderBasePath(relativePath);
+		} catch (IllegalArgumentException e) {
+			LOGGER.warn("Skip writing translation: {}", e.getMessage());
+			return false;
+		}
+		String filepath = targetPath.toString();
+		File targetFile = targetPath.toFile();
 		if (targetFile.exists()) {
-			LOGGER.info("The bunlde file path {}{} is found, update the bundle file.", basePath, filepath );
+			LOGGER.info("The bunlde file path {} is found, update the bundle file.", filepath);
 			try {
-				SortJSONUtils.writeJSONObjectToJSONFile(basePath + filepath, componentMessagesDTO);
-				LOGGER.info("The bunlde file {}{} have updated sucessfully", basePath, filepath);
+				SortJSONUtils.writeJSONObjectToJSONFile(filepath, componentMessagesDTO);
+				LOGGER.info("The bunlde file {} have updated sucessfully", filepath);
 				return true;
 			} catch (VIPResourceOperationException e) {
-				
+
 				LOGGER.error(e.getMessage(), e);
 				return false;
 			}
 		} else {
-			LOGGER.info("The bunlde file path {}{} is not found, cascade create the dir,add new bundle file ", basePath, filepath);
+			LOGGER.info("The bunlde file path {} is not found, cascade create the dir,add new bundle file ", filepath);
 			try {
 				FileUtils.write(targetFile, "","UTF-8",true);
-				SortJSONUtils.writeJSONObjectToJSONFile(basePath + filepath, componentMessagesDTO);
-				LOGGER.info("The bunlde file {}{} have updated sucessfully", basePath, filepath);
+				SortJSONUtils.writeJSONObjectToJSONFile(filepath, componentMessagesDTO);
+				LOGGER.info("The bunlde file {} have updated sucessfully", filepath);
 			} catch (Exception e) {
 				LOGGER.error(e.getMessage(), e);
 				return false;
@@ -197,19 +205,14 @@ public class LocalSingleComponentDaoImpl implements SingleComponentDao {
 
 	/**
 	 * Resolve a path relative to the bundle base path and make sure the normalized result
-	 * does not escape the base path (e.g. via "..").
+	 * stays under the l10n bundles directory (e.g. no escape via "..").
 	 *
 	 * @param relativePath path relative to basePath
 	 * @return normalized absolute path under basePath
 	 * @throws IllegalArgumentException if the resolved path is outside basePath
 	 */
 	private Path resolveUnderBasePath(String relativePath) {
-		Path base = Paths.get(basePath).toAbsolutePath().normalize();
-		Path target = Paths.get(basePath + relativePath).toAbsolutePath().normalize();
-		if (!target.startsWith(base)) {
-			throw new IllegalArgumentException("Invalid path, outside of base path: " + relativePath);
-		}
-		return target;
+		return SafePathUtils.ensureWithinBase(basePath + ConstantsFile.L10N_BUNDLES_PATH, basePath + relativePath);
 	}
 }
 
