@@ -1,5 +1,5 @@
 /*
- * Copyright 2019-2023 VMware, Inc.
+ * Copyright 2019-2026 VMware, Inc.
  * SPDX-License-Identifier: EPL-2.0
  */
 package com.vmware.vip.common.utils;
@@ -129,9 +129,28 @@ public final class RegExpValidatorUtils {
 	 * @return
 	 */
 	public static boolean containsHTML(String inputStr) {
-		if(inputStr != null) {
-			String p = "<(\"[^\"]*\"|'[^']*'|[^'\">])*>";
-			return Pattern.compile(p).matcher(inputStr).find();
+		if (inputStr == null) {
+			return false;
+		}
+		// Linear-time equivalent of Pattern.compile("<(\"[^\"]*\"|'[^']*'|[^'\">])*>").matcher(inputStr).find().
+		// The regex version is O(n^2) on input such as "<<<<..." (polynomial ReDoS), so the
+		// regex's state machine is simulated directly. Several states can be active at once
+		// because a match may start at any '<'.
+		boolean inTag = false; // after '<', outside quotes
+		boolean inDq = false; // inside a "..." value within a tag
+		boolean inSq = false; // inside a '...' value within a tag
+		for (int i = 0; i < inputStr.length(); i++) {
+			char c = inputStr.charAt(i);
+			if (inTag && c == '>') {
+				return true;
+			}
+			boolean nextInTag = c == '<' || (inTag && c != '"' && c != '\'') || (inDq && c == '"')
+					|| (inSq && c == '\'');
+			boolean nextInDq = (inTag && c == '"') || (inDq && c != '"');
+			boolean nextInSq = (inTag && c == '\'') || (inSq && c != '\'');
+			inTag = nextInTag;
+			inDq = nextInDq;
+			inSq = nextInSq;
 		}
 		return false;
 	}
