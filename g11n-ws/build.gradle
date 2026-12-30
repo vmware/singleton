@@ -44,17 +44,17 @@ allprojects{
 subprojects{
 
     // Jackson 3 (tools.jackson), managed by the Spring Boot BOM; 3.1.7 fixes CVE-2026-91777
-    ext['jackson-bom.version'] = '3.1.7'
+    ext['jackson-bom.version'] = '3.1.10'
     // OpenTelemetry (via google-cloud-storage), managed by the Spring Boot BOM; 1.67.0 fixes CVE-2026-118259
     ext['opentelemetry.version'] = '1.67.0'
 
     ext {
         projectVersion = '0.0.1-SNAPSHOT'
         httpclient='4.5.14'
-        jacksonVersion = '2.21.7'
+        jacksonVersion = '2.21.10'
         jacksonAnnotationVersion = '2.21'
         springdocVersion='3.1.1'
-        tomcatVersion= '11.0.29'
+        tomcatVersion= '11.0.30'
 
     	ehCacheVersion = '3.12.0'
     	cacheApiVersion='1.1.1'
